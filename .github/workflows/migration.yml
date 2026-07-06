@@ -1,0 +1,88 @@
+name: Migration Toolkit CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Run migration sync every 6 hours
+    - cron: '0 */6 * * *'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: pip install -r requirements.txt && pip install pytest
+      - name: Run tests
+        run: pytest tests/ -v
+
+  sync-and-validate:
+    runs-on: self-hosted
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: test
+    env:
+      GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+      GITHUB_TOKEN: ${{ secrets.GH_MIGRATION_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run Full Migration Sync + Validation
+        run: python -m migration_toolkit run --config config.yaml
+
+      - name: Upload Report
+        uses: actions/upload-artifact@v4
+        with:
+          name: migration-report
+          path: reports/
+          retention-days: 30
+
+  pipeline-conversion:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
+    needs: test
+    env:
+      GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Install actionlint
+        run: |
+          curl -sL https://github.com/rhysd/actionlint/releases/latest/download/actionlint_linux_amd64.tar.gz | tar xz
+          sudo mv actionlint /usr/local/bin/
+
+      - name: Convert Pipelines
+        run: |
+          python -c "
+          from migration_toolkit.pipeline_converter.converter import PipelineConverter
+          from migration_toolkit.__main__ import load_config
+          config = load_config('config.yaml')
+          converter = PipelineConverter(config)
+          results = converter.convert_all()
+          for r in results:
+              status = '✓' if r['success'] else '✗'
+              print(f'{status} {r[\"repo\"]}')
+          "
+
+      - name: Upload Converted Workflows
+        uses: actions/upload-artifact@v4
+        with:
+          name: converted-workflows
+          path: .github/workflows/

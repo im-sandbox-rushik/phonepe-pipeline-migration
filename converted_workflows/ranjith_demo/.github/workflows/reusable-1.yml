@@ -1,0 +1,93 @@
+name: Reusable - node-jobs
+'on':
+  workflow_call:
+    inputs: {}
+    secrets: inherit
+jobs:
+  install:
+    name: install
+    runs-on: self-hosted
+    container:
+      image: node:22
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Cache dependencies
+      uses: actions/cache@v4
+      with:
+        path: node_modules/
+        key: ${{ github.ref_name }}
+    - name: Run install
+      run: npm install
+    - name: Upload artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: install-artifacts
+        path: 'node_modules/
+
+          package-lock.json'
+  build:
+    name: build
+    runs-on: self-hosted
+    container:
+      image: node:22
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Cache dependencies
+      uses: actions/cache@v4
+      with:
+        path: node_modules/
+        key: ${{ github.ref_name }}
+    - name: Run build
+      run: 'npm install
+
+        npm run build'
+    - name: Upload artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: build-artifacts
+        path: 'dist/
+
+          lib/'
+        retention-days: 7
+  test:
+    name: test
+    runs-on: self-hosted
+    container:
+      image: node:22
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Cache dependencies
+      uses: actions/cache@v4
+      with:
+        path: node_modules/
+        key: ${{ github.ref_name }}
+    - name: Run test
+      run: 'npm install
+
+        npm test'
+  publish:
+    name: publish
+    runs-on: self-hosted
+    if: github.event_name == 'workflow_dispatch' && ${{ github.ref_name }} == ${{
+      github.event.repository.default_branch }}
+    container:
+      image: node:22
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Cache dependencies
+      uses: actions/cache@v4
+      with:
+        path: node_modules/
+        key: ${{ github.ref_name }}
+    - name: Run publish
+      run: 'echo "//${{ env.CI_SERVER_HOST }}/api/v4/projects/${{ github.repository_id
+        }}/packages/npm/:_authToken=${{ secrets.GITHUB_TOKEN }}" > .npmrc
+
+        npm config set "@ranjiths-infomagnus-group:registry" "https://${{ env.CI_SERVER_HOST
+        }}/api/v4/projects/${{ github.repository_id }}/packages/npm/"
+
+        npm publish'

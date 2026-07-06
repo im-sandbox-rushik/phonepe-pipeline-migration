@@ -1,0 +1,61 @@
+name: Reusable - sdk-jobs
+'on':
+  workflow_call:
+    inputs: {}
+    secrets: inherit
+jobs:
+  build:
+    name: build
+    runs-on: self-hosted
+    container:
+      image: mcr.microsoft.com/dotnet/sdk:8.0
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Run build
+      run: 'dotnet restore ${{ env.PROJECT_FILE }}
+
+        dotnet build ${{ env.PROJECT_FILE }} --configuration Release --no-restore'
+    - name: Upload artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: build-artifacts
+        path: 'bin/
+
+          obj/'
+        retention-days: 7
+  pack:
+    name: pack
+    runs-on: self-hosted
+    container:
+      image: mcr.microsoft.com/dotnet/sdk:8.0
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Run pack
+      run: 'dotnet pack ${{ env.PROJECT_FILE }} --configuration Release --no-build
+        --output ./nupkgs
+
+        ls -la ./nupkgs/'
+    - name: Upload artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: pack-artifacts
+        path: './nupkgs/*.nupkg
+
+          ./nupkgs/*.snupkg'
+        retention-days: 7
+  publish:
+    name: publish
+    runs-on: self-hosted
+    if: github.event_name == 'workflow_dispatch' && ${{ github.ref_name }} == ${{
+      github.event.repository.default_branch }}
+    container:
+      image: mcr.microsoft.com/dotnet/sdk:8.0
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Run publish
+      run: dotnet nuget push "./nupkgs/*.nupkg" --source "https://${{ env.CI_SERVER_HOST
+        }}/api/v4/projects/${{ github.repository_id }}/packages/nuget/index.json"
+        --api-key "${{ secrets.GITHUB_TOKEN }}" --skip-duplicate

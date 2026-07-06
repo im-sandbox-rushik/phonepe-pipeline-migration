@@ -1,0 +1,81 @@
+name: Reusable - maven-jobs
+'on':
+  workflow_call:
+    inputs: {}
+    secrets: inherit
+jobs:
+  build:
+    name: build
+    runs-on: self-hosted
+    container:
+      image: maven:3.9.8-eclipse-temurin-17
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Cache dependencies
+      uses: actions/cache@v4
+      with:
+        path: .m2/repository
+        key: ${{ runner.os }}-cache
+    - name: Run build
+      run: mvn ${{ env.MAVEN_CLI_OPTS }} clean package
+    - name: Upload artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: build-artifacts
+        path: target/*.jar
+        retention-days: 7
+  deploy_dev:
+    name: deploy_dev
+    runs-on: self-hosted
+    if: ${{ github.ref_name }} == "develop"
+    container:
+      image: maven:3.9.8-eclipse-temurin-17
+    environment:
+      name: dev
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Cache dependencies
+      uses: actions/cache@v4
+      with:
+        path: .m2/repository
+        key: ${{ runner.os }}-cache
+    - name: Run deploy_dev
+      run: mvn ${{ env.MAVEN_CLI_OPTS }} deploy
+  deploy_staging:
+    name: deploy_staging
+    runs-on: self-hosted
+    if: ${{ github.ref_name }} == "staging"
+    container:
+      image: maven:3.9.8-eclipse-temurin-17
+    environment:
+      name: staging
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Cache dependencies
+      uses: actions/cache@v4
+      with:
+        path: .m2/repository
+        key: ${{ runner.os }}-cache
+    - name: Run deploy_staging
+      run: mvn ${{ env.MAVEN_CLI_OPTS }} deploy
+  deploy_prod:
+    name: deploy_prod
+    runs-on: self-hosted
+    if: ${{ github.ref_name }} == "main"
+    container:
+      image: maven:3.9.8-eclipse-temurin-17
+    environment:
+      name: prod
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Cache dependencies
+      uses: actions/cache@v4
+      with:
+        path: .m2/repository
+        key: ${{ runner.os }}-cache
+    - name: Run deploy_prod
+      run: mvn ${{ env.MAVEN_CLI_OPTS }} deploy

@@ -1,0 +1,92 @@
+name: CI - dummy_aws_project
+'on':
+  push:
+    branches:
+    - main
+    - master
+    - develop
+  pull_request:
+    branches:
+    - main
+    - master
+jobs:
+  build:
+    name: build
+    runs-on: self-hosted
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Run build
+      run: mvn $MAVEN_CLI_OPTS clean package
+    - name: Upload Artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: build-artifacts
+        path: target/*.jar
+    container:
+      image: maven:3.9.8-eclipse-temurin-17
+  docker_build:
+    name: docker_build
+    runs-on: self-hosted
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Run docker_build
+      run: 'docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+
+        docker build -f Dockerfile -t "$IMAGE_NAME:$APP_VERSION" -t "$IMAGE_NAME:latest"
+        .
+
+        docker push "$IMAGE_NAME:$APP_VERSION"
+
+        docker push "$IMAGE_NAME:latest"'
+    container:
+      image: docker:20.10
+    services:
+      docker:
+        image: docker:20.10-dind
+    env:
+      DOCKER_TLS_CERTDIR: /certs
+    needs:
+    - build
+  deploy_dev:
+    name: deploy_dev
+    runs-on: self-hosted
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Run deploy_dev
+      run: mvn $MAVEN_CLI_OPTS deploy
+    container:
+      image: maven:3.9.8-eclipse-temurin-17
+    needs:
+    - docker_build
+  deploy_staging:
+    name: deploy_staging
+    runs-on: self-hosted
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Run deploy_staging
+      run: mvn $MAVEN_CLI_OPTS deploy
+    container:
+      image: maven:3.9.8-eclipse-temurin-17
+    needs:
+    - docker_build
+  deploy_prod:
+    name: deploy_prod
+    runs-on: self-hosted
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Run deploy_prod
+      run: mvn $MAVEN_CLI_OPTS deploy
+    container:
+      image: maven:3.9.8-eclipse-temurin-17
+    needs:
+    - docker_build
+env:
+  MAVEN_OPTS: -Dmaven.repo.local=.m2/repository
+  MAVEN_CLI_OPTS: -s ci_settings.xml --batch-mode
+  IMAGE_NAME: $CI_REGISTRY_IMAGE
+  APP_VERSION: $CI_COMMIT_SHORT_SHA

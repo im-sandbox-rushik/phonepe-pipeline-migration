@@ -1,0 +1,68 @@
+name: CI - orchestrator-test-repo
+'on':
+  push:
+    branches:
+    - main
+  workflow_dispatch: {}
+jobs:
+  build-job:
+    name: build-job
+    runs-on: self-hosted
+    container:
+      image: node:20
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Setup
+      run: echo "Starting pipeline"
+    - name: Run build-job
+      run: 'echo "Building application"
+
+        npm install
+
+        npm run build'
+    - name: Upload artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: build-job-artifacts
+        path: dist/
+        retention-days: 7
+  test-job:
+    name: test-job
+    runs-on: self-hosted
+    container:
+      image: node:20
+    needs:
+    - build-job
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Cache dependencies
+      uses: actions/cache@v4
+      with:
+        path: node_modules/
+        key: ${{ runner.os }}-cache
+    - name: Setup
+      run: echo "Starting pipeline"
+    - name: Run test-job
+      run: 'echo "Running tests"
+
+        npm test'
+  deploy-job:
+    name: deploy-job
+    runs-on: self-hosted
+    container:
+      image: alpine:latest
+    environment:
+      name: production
+    needs:
+    - test-job
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Setup
+      run: echo "Starting pipeline"
+    - name: Run deploy-job
+      run: echo "Deploying to production"
+env:
+  APP_VERSION: 1.0.0

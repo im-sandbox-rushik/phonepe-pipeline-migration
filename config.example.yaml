@@ -1,0 +1,66 @@
+gitlab:
+  url: "https://gitlab.phonepe.com"
+  private_token: "${GITLAB_TOKEN}"
+  # Groups to migrate
+  groups:
+    - "payments"
+    - "platform"
+
+github:
+  url: "https://github.phonepe.com"  # GHES URL
+  token: "${GITHUB_TOKEN}"
+  organization: "phonepe"
+
+sync:
+  interval_hours: 6
+  batch_size: 10
+  retry_max: 3
+  retry_delay_seconds: 30
+  include_lfs: true
+  include_wiki: false
+
+validation:
+  checks:
+    - commit_sha
+    - branches
+    - tags
+    - lfs_objects
+    - file_count
+    - workflow_status
+  tolerance:
+    commit_count_diff: 0
+    branch_count_diff: 0
+
+pipeline_conversion:
+  output_dir: "./converted_workflows"
+  generate_reusable_workflows: true
+  validate_workflows: true
+  # Map GitLab runner tags to GitHub runner labels
+  runner_mapping:
+    docker: "self-hosted"
+    linux: "ubuntu-latest"
+    windows: "windows-latest"
+    macos: "macos-latest"
+    kubernetes: "self-hosted"
+    payments-runner: "self-hosted, payments"
+    platform-runner: "self-hosted, platform"
+  # Map GitLab CI/CD variables to GitHub Secrets
+  secret_mapping:
+    CI_REGISTRY_PASSWORD: "GITHUB_TOKEN"
+    DEPLOY_TOKEN: "DEPLOY_TOKEN"
+    AWS_ACCESS_KEY_ID: "AWS_ACCESS_KEY_ID"
+    AWS_SECRET_ACCESS_KEY: "AWS_SECRET_ACCESS_KEY"
+  cutover:
+    pre_validation: true
+    post_validation: true
+    rollback_enabled: true
+    disable_gitlab_pipelines: true
+
+reporting:
+  format: "html"  # html, json, csv
+  output_dir: "./reports"
+  pipeline_output_dir: "./reports/pipeline_conversion"
+
+logging:
+  level: "INFO"
+  file: "./logs/migration.log"
